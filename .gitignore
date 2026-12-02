@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+build/
+dist/
+*.log
+*.apk
+*.aab
+config.json
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
