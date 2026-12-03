@@ -25,10 +25,14 @@ except ImportError:
     sys.exit(1)
 
 
-APP_TITLE = "Py2APK"
-APP_DIR = Path(__file__).resolve().parent
+APP_TITLE = "qAPK120"
+if getattr(sys, "frozen", False):
+    APP_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+else:
+    APP_DIR = Path(__file__).resolve().parent
 WEB_INDEX = APP_DIR / "web" / "index.html"
-DATA_DIR = Path(os.environ.get("APPDATA") or Path.home()) / "Py2APK"
+DATA_DIR = Path(os.environ.get("APPDATA") or Path.home()) / "qAPK120"
+LEGACY_DATA_DIR = DATA_DIR.parent / "Py2APK"
 CONFIG_FILE = DATA_DIR / "config.json"
 LOG_DIR = DATA_DIR / "logs"
 CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
@@ -37,9 +41,13 @@ CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 # toolchain (Flutter, JDK, Android SDK, pub cache, temp dirs) in a space-free
 # location instead of the user profile (which here contains a space).
 if os.name == "nt":
-    BUILD_ROOT = Path(os.environ.get("PUBLIC") or r"C:\Users\Public") / "Py2APK"
+    _public = Path(os.environ.get("PUBLIC") or r"C:\Users\Public")
+    BUILD_ROOT = _public / "qAPK120"
+    LEGACY_BUILD_ROOT = _public / "Py2APK"
+    if LEGACY_BUILD_ROOT.exists() and not BUILD_ROOT.exists():
+        BUILD_ROOT = LEGACY_BUILD_ROOT
 else:
-    BUILD_ROOT = Path(tempfile.gettempdir()) / "py2apk"
+    BUILD_ROOT = Path(tempfile.gettempdir()) / "qapk120"
 BUILD_HOME = BUILD_ROOT / "home"
 BUILD_WORK = BUILD_ROOT / "work"
 BUILD_TMP = BUILD_ROOT / "tmp"
@@ -48,7 +56,7 @@ BUILD_PUB_CACHE = BUILD_ROOT / "pub-cache"
 DEFAULT_CONFIG = {
     "source": "",
     "source_type": "file",
-    "output": str(Path.home() / "py2apk-builds"),
+    "output": str(Path.home() / "qAPK120-builds"),
     "name": "MyApp",
     "package": "com.example.myapp",
     "version": "1.0.0",
@@ -194,9 +202,23 @@ def format_size(size: int) -> str:
     return f"{size} Б"
 
 
+def migrate_legacy_data() -> None:
+    if CONFIG_FILE.exists():
+        return
+    legacy_config = LEGACY_DATA_DIR / "config.json"
+    if not legacy_config.is_file():
+        return
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(legacy_config, CONFIG_FILE)
+    except OSError:
+        pass
+
+
 def read_config() -> dict:
+    migrate_legacy_data()
     config = copy.deepcopy(DEFAULT_CONFIG)
-    config["output"] = str(Path.home() / "py2apk-builds")
+    config["output"] = str(Path.home() / "qAPK120-builds")
     try:
         raw = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -247,7 +269,7 @@ class Api:
             return
         payload = json.dumps({"event": event, "data": data}, ensure_ascii=True)
         try:
-            self._window.evaluate_js(f"window.Py2APK && window.Py2APK._event({payload});")
+            self._window.evaluate_js(f"window.qAPK120 && window.qAPK120._event({payload});")
         except Exception:
             pass
 
@@ -557,7 +579,7 @@ class Api:
             result["backend"] = "flet"
         result["mode"] = "release" if result["mode"] == "release" else "debug"
         if not result["output"]:
-            result["output"] = str(Path.home() / "py2apk-builds")
+            result["output"] = str(Path.home() / "qAPK120-builds")
         if not result["package"]:
             result["package"] = "com.example." + slugify(result["name"])
         if not result["custom_cmd"]:
@@ -615,7 +637,7 @@ class Api:
 
         try:
             self._emit("status", {"state": "running", "text": "Подготовка проекта"})
-            self._log(f"Py2APK — {config['name']} {config['version']}", "info")
+            self._log(f"qAPK120 — {config['name']} {config['version']}", "info")
             self._log(f"Движок: {config['backend']} · источник: {config['source']}", "info")
 
             self._build_env = self._prepare_build_env()
@@ -741,7 +763,7 @@ class Api:
             BUILD_WORK.mkdir(parents=True, exist_ok=True)
             staging = Path(tempfile.mkdtemp(prefix="build-", dir=str(BUILD_WORK)))
         except OSError:
-            staging = Path(tempfile.mkdtemp(prefix="py2apk_"))
+            staging = Path(tempfile.mkdtemp(prefix="qapk120_"))
         self._temp_dirs.append(staging)
         shutil.copy2(source, staging / "main.py")
         for extra in source.parent.glob("*.py"):
@@ -1015,7 +1037,7 @@ def main() -> None:
     )
     api._window = window
     window.events.closed += api._on_closed
-    webview.start(debug=os.environ.get("PY2APK_DEBUG") == "1")
+    webview.start(debug=os.environ.get("QAPK120_DEBUG") == "1")
 
 
 if __name__ == "__main__":

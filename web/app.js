@@ -745,7 +745,7 @@
     }
   }
 
-  window.Py2APK = {
+  window.qAPK120 = {
     _event(event) {
       const payload = event || {};
       const data = payload.data;
